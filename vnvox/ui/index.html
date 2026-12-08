@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VN-Vox &amp; Translate — Accessibility &amp; Multi-Voice Companion</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="7" stroke="currentColor" stroke-width="2"/>
+            <path d="M8 14v-3m4 6V8m4 11v-7m4 3v-2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">VN-Vox &amp; Translate</div>
+          <div class="brand-sub">Accessibility · Multi-Voice AI Dubbing · Context Translation</div>
+        </div>
+      </div>
+
+      <div class="topbar-widgets">
+        <!-- Offline License Badge -->
+        <div class="status-pill" id="licensePill">
+          <span class="pill-dot" id="licenseDot"></span>
+          <span id="licenseLabel">Free (1 voice)</span>
+          <button class="pill-btn" id="openLicenseTabBtn" title="Ввести ключ VNV-...">Ключ</button>
+          <a class="pill-cta" id="buyProLink" href="https://t.me/dasmanka_tools_bot?start=buy_vnv_pro" target="_blank" rel="noopener">
+            Pro $12.99 / 990 ₽
+          </a>
+        </div>
+
+        <!-- Core Hub Proxy Balance Badge -->
+        <div class="status-pill" id="balancePill">
+          <span class="balance-text" id="balanceText">Токены: —</span>
+          <button class="pill-btn" id="refreshBalanceBtn" title="Обновить баланс">↻</button>
+          <a class="pill-cta secondary" id="buyTokensLink" href="https://t.me/dasmanka_tools_bot?start=buy_vnv_3m" target="_blank" rel="noopener">
+            +3M ($5.99 / 550 ₽)
+          </a>
+        </div>
+
+        <!-- Quick Audio Stop & Live WS Indicator -->
+        <button class="btn btn-danger-outline" id="stopAudioBtn" title="Мгновенно остановить озвучку">
+          ■ Стоп
+        </button>
+        <div class="ws-badge" id="wsBadge" title="WebSocket Live Feed">
+          <span class="ws-dot"></span>
+          <span id="wsText">Connecting</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="live" role="tab">Живая лента и голоса</button>
+      <button class="tab" data-tab="bridges" role="tab">Подключение игр (Ren'Py / Luna / XUnity)</button>
+      <button class="tab" data-tab="glossary" role="tab">Глоссарий имён</button>
+      <button class="tab" data-tab="settings" role="tab">Настройки и Pro-лицензия</button>
+    </nav>
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: Live Dialogue Feed & Cast Voices -->
+    <main class="tab-panel active" id="tab-live">
+      <div class="grid-live">
+        <!-- Left: Live Dialogue Feed -->
+        <section class="card feed-card">
+          <div class="card-header">
+            <div>
+              <h2>Живая лента реплик</h2>
+              <p class="muted">Поток в реальном времени из Ren'Py, LunaTranslator и XUnity.AutoTranslator</p>
+            </div>
+            <div class="header-actions">
+              <label class="switch-inline" title="Включить/выключить озвучку реплик">
+                <input type="checkbox" id="quickTtsToggle" checked />
+                <span>Озвучка TTS</span>
+              </label>
+              <button class="btn btn-ghost btn-sm" id="clearFeedBtn">Очистить</button>
+            </div>
+          </div>
+
+          <div class="feed-list" id="feedList">
+            <div class="empty-state">
+              Ожидание реплик из игры...<br />
+              Установите мост <code>99_vnvox_bridge.rpy</code> во вкладке «Подключение игр» или отправьте тестовую фразу ниже.
+            </div>
+          </div>
+
+          <!-- Interactive SFW Test Simulator -->
+          <form class="sim-bar" id="simForm">
+            <input type="text" id="simSpeaker" class="input sim-speaker" placeholder="Персонаж (пусто = Рассказчик)" value="Alice" />
+            <input type="text" id="simText" class="input sim-text" placeholder='Пример: {color=#38bdf8}Welcome!{/color}{w=0.5} *smiles warmly* "Shall we begin?"' value='{color=#38bdf8}Hello!{/color}{w=0.5} *sighs* "Wait, check the map!"' />
+            <button type="submit" class="btn btn-primary">Тест реплики</button>
+          </form>
+        </section>
+
+        <!-- Right: Cast Voices for Active Game -->
+        <section class="card voices-card">
+          <div class="card-header">
+            <div>
+              <h2>Голоса персонажей</h2>
+              <p class="muted">Профиль игры: <strong id="activeGameLabel">default_game</strong></p>
+            </div>
+            <select id="gameSelect" class="select select-sm" title="Выбрать профиль игры"></select>
+          </div>
+
+          <div class="pro-callout hidden" id="freeVoicesBanner">
+            <div>
+              <strong>Free-режим:</strong> активен 1 базовый голос для всех персонажей.
+              Активируйте офлайн-ключ <strong>Pro (VNV-...)</strong>, чтобы каждый персонаж автоматически получал свой уникальный голос!
+            </div>
+          </div>
+
+          <div class="cast-list" id="castList">
+            <div class="empty-state">
+              Персонажи появятся автоматически при получении первых реплик из новеллы.
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 2: 1-Click Ren'Py Connector & Luna/XUnity Bridges -->
+    <main class="tab-panel" id="tab-bridges">
+      <div class="grid-two">
+        <!-- 1-Click Ren'Py Injector -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Подключить игру Ren'Py за 1 клик</h2>
+              <p class="muted">Неразрушающий 1-файловый мост <code>99_vnvox_bridge.rpy</code> (Ren'Py 7 &amp; 8, Python 2.7/3.9+)</p>
+            </div>
+          </div>
+
+          <div class="form-stack">
+            <label class="field">
+              <span>Путь к папке игры Ren'Py (или к подпапке <code>game/</code>)</span>
+              <input type="text" id="renpyPathInput" class="input" placeholder="C:\Games\StarlightChronicles" />
+            </label>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="renpySyncToggle" />
+              <span>
+                <strong>Синхронный перевод прямо в окно диалога Ren'Py</strong>
+                <small class="muted d-block">Мост запрашивает <code>/api/translate_sync</code> (таймаут 2.5с) и подставляет перевод в интерфейс игры.</small>
+              </span>
+            </label>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" id="installBridgeBtn">Установить мост 99_vnvox_bridge.rpy</button>
+              <button class="btn btn-danger-outline" id="uninstallBridgeBtn">Удалить мост без следов</button>
+              <button class="btn btn-ghost" id="checkBridgeBtn">Проверить статус</button>
+            </div>
+
+            <div class="status-box" id="bridgeStatusBox">
+              Укажите папку с игрой Ren'Py и нажмите «Проверить статус» или «Установить мост».
+            </div>
+          </div>
+        </section>
+
+        <!-- LunaTranslator / XUnity / SillyTavern Bridge -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Мост LunaTranslator / XUnity / SillyTavern</h2>
+              <p class="muted">Подключение за 10 секунд через локальный OpenAI-совместимый прокси</p>
+            </div>
+          </div>
+
+          <div class="form-stack">
+            <div class="copy-field">
+              <div>
+                <span class="field-label">OpenAI Base URL</span>
+                <code id="bridgeBaseUrl">http://127.0.0.1:17420/v1</code>
+              </div>
+              <button class="btn btn-ghost btn-sm" data-copy="http://127.0.0.1:17420/v1">Копировать</button>
+            </div>
+
+            <div class="copy-field">
+              <div>
+                <span class="field-label">Full Chat Completions Endpoint</span>
+                <code id="bridgeFullUrl">http://127.0.0.1:17420/v1/chat/completions</code>
+              </div>
+              <button class="btn btn-ghost btn-sm" data-copy="http://127.0.0.1:17420/v1/chat/completions">Копировать</button>
+            </div>
+
+            <div class="copy-field">
+              <div>
+                <span class="field-label">Model Name / API Key Placeholder</span>
+                <code>Model: syn-translate &nbsp;|&nbsp; Key: vnvox-local</code>
+              </div>
+              <button class="btn btn-ghost btn-sm" data-copy="syn-translate">Копировать</button>
+            </div>
+
+            <label class="checkbox-row pro-feature-box">
+              <input type="checkbox" id="lunaTtsToggle" />
+              <span>
+                <strong>Озвучивать переводы из LunaTranslator / XUnity</strong> <span class="badge-pro">PRO</span>
+                <small class="muted d-block">Переведённые реплики из Unity / RPGM / японских VN автоматически отправляются в локальный TTS-движок.</small>
+              </span>
+            </label>
+
+            <div class="hint-list">
+              <div>1. В <strong>LunaTranslator</strong> откройте <em>Translation → LLM → OpenAI</em> и вставьте Base URL.</div>
+              <div>2. В <strong>XUnity.AutoTranslator</strong> (LlmTranslators) укажите Endpoint и модель <code>syn-translate</code>.</div>
+              <div>3. Глоссарий активной игры автоматически пробрасывается через <code>X-Glossary-Id</code>!</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 3: Consistency Glossary -->
+    <main class="tab-panel" id="tab-glossary">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Глоссарий имён и терминов (<span id="glossaryGameName">default_game</span>)</h2>
+            <p class="muted">Фиксирует точный перевод имён, локаций и титулов — синхронизируется с Syndicate Core Hub (<code>X-Glossary-Id</code>)</p>
+          </div>
+          <div class="header-actions">
+            <span class="badge-muted" id="hubGlossaryIdBadge">Не синхронизирован</span>
+            <button class="btn btn-primary btn-sm" id="syncGlossaryBtn">Синхронизировать с Hub</button>
+          </div>
+        </div>
+
+        <form class="glossary-form" id="glossaryForm">
+          <input type="text" id="glossarySource" class="input" placeholder="Оригинал (напр. Kingdom of Aethel)" required />
+          <span class="arrow">→</span>
+          <input type="text" id="glossaryTarget" class="input" placeholder="Перевод (напр. Королевство Этель)" required />
+          <button type="submit" class="btn btn-primary">Добавить</button>
+        </form>
+
+        <div class="glossary-table" id="glossaryList">
+          <div class="empty-state">Глоссарий пуст. Добавьте пары «Оригинал → Перевод» для стабильности имён персонажей.</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- TAB 4: Settings & Offline License -->
+    <main class="tab-panel" id="tab-settings">
+      <div class="grid-two">
+        <!-- TTS & Cache Settings -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>TTS-движок и дисковый кэш</h2>
+              <p class="muted">Мгновенный повтор реплик &lt; 5 мс из <code>data/tts_cache/</code> (LRU до 500 МБ)</p>
+            </div>
+          </div>
+
+          <div class="form-stack">
+            <label class="field">
+              <span>Провайдер синтеза речи</span>
+              <select id="ttsProviderSelect" class="select"></select>
+              <small class="muted" id="providerStatusText"></small>
+            </label>
+
+            <label class="field">
+              <span>Базовый голос (для Free и новых игр)</span>
+              <select id="defaultVoiceSelect" class="select"></select>
+            </label>
+
+            <div class="grid-two-tight">
+              <label class="field">
+                <span>Скорость: <strong id="speedValLabel">1.00x</strong></span>
+                <input type="range" id="ttsSpeedRange" min="0.6" max="1.8" step="0.05" value="1.0" />
+              </label>
+              <label class="field">
+                <span>Громкость: <strong id="volumeValLabel">100%</strong></span>
+                <input type="range" id="ttsVolumeRange" min="0" max="1" step="0.05" value="1.0" />
+              </label>
+            </div>
+
+            <div class="cache-box">
+              <div>
+                <div class="field-label">Локальный WAV/MP3 кэш</div>
+                <div id="cacheStatsText" class="muted">0 файлов · 0.00 MB / 500 MB</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-ghost btn-sm" id="previewBaseVoiceBtn" type="button">Проверить голос</button>
+                <button class="btn btn-danger-outline btn-sm" id="clearCacheBtn" type="button">Очистить кэш</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Translation & Proxy Settings -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Перевод: Syndicate Core Hub / BYOK</h2>
+              <p class="muted">Metered Proxy по ключу <code>sk-syn-...</code> либо ваш собственный OpenAI-совместимый ключ</p>
+            </div>
+          </div>
+
+          <div class="form-stack">
+            <label class="field">
+              <span>Режим перевода</span>
+              <select id="translationModeSelect" class="select">
+                <option value="core_hub">Syndicate Core Hub Proxy (DeepSeek + Glossary + Cache)</option>
+                <option value="byok">BYOK (Свой OpenAI / DeepSeek / Ollama API)</option>
+                <option value="disabled">Отключён (только локальная озвучка TTS)</option>
+              </select>
+            </label>
+
+            <div class="grid-two-tight">
+              <label class="field">
+                <span>Язык оригинала</span>
+                <input type="text" id="sourceLangInput" class="input" value="auto" placeholder="auto / en / ja" />
+              </label>
+              <label class="field">
+                <span>Язык перевода</span>
+                <input type="text" id="targetLangInput" class="input" value="ru" placeholder="ru / en" />
+              </label>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="translateOnHookToggle" />
+              <span>Автоматически переводить реплики из Ren'Py <code>/api/hook</code> и озвучивать перевод</span>
+            </label>
+
+            <!-- Core Hub Fields -->
+            <div id="coreHubFields" class="sub-box">
+              <label class="field">
+                <span>Core Hub API URL</span>
+                <input type="text" id="hubApiUrlInput" class="input" placeholder="http://127.0.0.1:8080" />
+              </label>
+              <label class="field">
+                <span>Syndicate API Key (<code>sk-syn-...</code>) <small id="hubKeyHint" class="muted"></small></span>
+                <input type="password" id="hubApiKeyInput" class="input" placeholder="Вставьте sk-syn-..." autocomplete="off" />
+              </label>
+            </div>
+
+            <!-- BYOK Fields -->
+            <div id="byokFields" class="sub-box hidden">
+              <label class="field">
+                <span>BYOK Base URL</span>
+                <input type="text" id="byokBaseUrlInput" class="input" placeholder="https://api.openai.com/v1" />
+              </label>
+              <label class="field">
+                <span>BYOK API Key <small id="byokKeyHint" class="muted"></small></span>
+                <input type="password" id="byokApiKeyInput" class="input" placeholder="sk-..." autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>BYOK Model</span>
+                <input type="text" id="byokModelInput" class="input" placeholder="gpt-4o-mini" />
+              </label>
+            </div>
+
+            <button class="btn btn-primary" id="saveSettingsBtn" type="button">Сохранить настройки</button>
+          </div>
+        </section>
+
+        <!-- Offline Ed25519 License Card (Full Width) -->
+        <section class="card span-2">
+          <div class="card-header">
+            <div>
+              <h2>Офлайн-лицензия VN-Vox Pro (Ed25519 <code>VNV-...</code>)</h2>
+              <p class="muted">Проверяется криптографически на вашем ПК без интернета. Открывает безлимит голосов на игру и озвучку Luna/XUnity.</p>
+            </div>
+            <div id="licenseDetailBadge" class="badge-muted">Free (1 voice)</div>
+          </div>
+
+          <form class="license-form" id="licenseForm">
+            <input type="text" id="licenseKeyInput" class="input" placeholder="VNV-..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary">Активировать офлайн</button>
+            <button type="button" class="btn btn-ghost" id="removeLicenseBtn">Сбросить</button>
+            <a class="btn btn-accent" id="buyProCardLink" href="https://t.me/dasmanka_tools_bot?start=buy_vnv_pro" target="_blank" rel="noopener">
+              Купить Pro ($12.99 / 990 ₽)
+            </a>
+          </form>
+          <div class="muted small-mt" id="licenseVerifyMessage"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
